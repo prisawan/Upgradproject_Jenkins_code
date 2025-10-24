@@ -1,0 +1,22 @@
+# Variables
+AWS_REGION="us-east-1"
+REPO="project-vote-app"
+IMAGE_TAG="${BUILD_NUMBER}"
+REPO_URI="850718837108.dkr.ecr.us-east-1.amazonaws.com/project-vote-app"
+APP_SERVER="ubuntu@10.0.1.167"
+KEY_PATH="/var/lib/jenkins/.ssh/app-server-key.pem"
+
+# Clone and build
+cd vote
+aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $REPO_URI
+docker build -t $REPO:$IMAGE_TAG .
+docker tag $REPO:$IMAGE_TAG $REPO_URI:$IMAGE_TAG
+docker push $REPO_URI:$IMAGE_TAG
+
+# Deploy to app server
+ssh -i $KEY_PATH $APP_SERVER << EOF
+  docker stop vote || true
+  docker rm vote || true
+  docker login -u AWS -p $(aws ecr get-login-password --region $AWS_REGION) $REPO_URI
+  docker run -d --name vote -p 80:80 $REPO_URI:$IMAGE_TAG
+EOF
